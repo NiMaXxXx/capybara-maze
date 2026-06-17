@@ -1,0 +1,30 @@
+# Сборка
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+build/
+*.exe
+*.o
+*.obj
+*.ilk
+*.pdb
+*.exp
+*.lib
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.sln.docstates
+*.vcxproj.user
+
+# Индексы/кэш
+*.idx
+*.cache
+
+# Системное
+Thumbs.db
+.DS_Store
