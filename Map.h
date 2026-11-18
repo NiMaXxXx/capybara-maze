@@ -1,79 +1,81 @@
-#include <SFML\Graphics.hpp>
-const int HEIGHT_MAP = 23;//размер карты высота
-const int WIDTH_MAP = 40;//размер карты ширина 
-bool MapFull = false;
-int countBomb = 50;
-sf::String TileMap[HEIGHT_MAP] = {
-"0000000000000000000000000000000000000000",
-"0                                      0",
-"0                                      0",
-"0                                      0",
-"0                                      0",
-"0                                      0",
-"0                                      0",
-"0                                      0",
-"0        b               b             0",
-"0                                      0",
-"0                                      0",
-"0                                      0",
-"0                                      0",
-"0                                      0",
-"0                                      0",
-"0                      b               0",
-"0                                      0",
-"0                                      0",
-"0                                      0",
-"0        b                             0",
-"0                                      0",
-"0                                      0",
-"0000000000000000000000000000000000000000",
-};
+#pragma once
 
+#include <SFML/Graphics/Rect.hpp>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <random>
+#include <vector>
 
-void RandomMapGenerate() {//рандомно расставляем камни
+inline constexpr int TILE_SIZE = 32;
+inline constexpr int HEIGHT_MAP = 23;
+inline constexpr int WIDTH_MAP = 40;
+inline constexpr int PLAYER_START_ROW = HEIGHT_MAP - 3;
+inline constexpr int PLAYER_START_COLUMN = WIDTH_MAP / 2;
 
-	int randomElementX = 0;//случайный элемент по горизонтали
-	int randomElementY = 0;//случ эл-т по вертикали
-	srand(time(0));//рандом	
-	
-	int randomexit = 1 + rand() % (WIDTH_MAP - 2);
-	TileMap[1][randomexit] = 'e';
-	int COUNTSBOMB = countBomb;
-	while (COUNTSBOMB > 0) {
-		randomElementX = 1 + rand() % (WIDTH_MAP - 1);//рандомное по иксу от 1 до ширина карты-1, чтобы не получать числа бордюра карты
-		randomElementY = 1 + rand() % (HEIGHT_MAP - 1);//по игреку так же
-		if (TileMap[randomElementY][randomElementX] == ' ') {//если встретили символ пробел, 
-			TileMap[randomElementY][randomElementX] = 'b'; //то ставим туда камень.
-			//std::cout << "coordinate of Stone X:" << randomElementX << "\n" << "coordinate of Stone Y:" << randomElementY << "\n\n";
-			if (TileMap[randomElementY][randomElementX] == 'b' && TileMap[randomElementY - 1][randomElementX] == 'b') TileMap[randomElementY][randomElementX] = ' ';
-			if (TileMap[21][randomElementX] == 'b') TileMap[randomElementY][randomElementX] = ' ';
-			if (TileMap[20][randomElementX] == 'b') TileMap[randomElementY][randomElementX] = ' ';
-			if (TileMap[19][randomElementX] == 'b') TileMap[randomElementY][randomElementX] = ' ';
-			if (TileMap[1][randomElementX] == 'b') TileMap[randomElementY][randomElementX] = ' ';
-			if (TileMap[2][randomElementX] == 'b') TileMap[randomElementY][randomElementX] = ' ';
-			for (int i = 0; i < HEIGHT_MAP; i++) {
-				std::string str(TileMap[i]);
-				std::size_t found = str.find("bbbb");
+inline std::array<std::array<char, WIDTH_MAP>, HEIGHT_MAP> TileMap{};
 
-				if (found != std::string::npos) {
-					str.replace(found, 4, "b  b");
-					TileMap[i] = str;
-				}
-			}
-			COUNTSBOMB--;
-			
-		}
-	}
-	MapFull = true;
+inline char tileAt(int row, int column)
+{
+    if (row < 0 || row >= HEIGHT_MAP || column < 0 || column >= WIDTH_MAP) return '0';
+    return TileMap[row][column];
 }
 
-void CheckMap() {
-	if (MapFull) {
-		for (int i = 1; i < (HEIGHT_MAP-1); i++) {
-			for (int j = 1; j < (WIDTH_MAP-1); j++) {
-				TileMap[i][j] = ' ';
-			}
-		}
-		MapFull = false;
-	}
+inline bool touchesTile(const sf::FloatRect& hitbox, char type)
+{
+    const int firstRow = static_cast<int>(std::floor(hitbox.top / TILE_SIZE));
+    const int lastRow = static_cast<int>(std::ceil((hitbox.top + hitbox.height) / TILE_SIZE)) - 1;
+    const int firstColumn = static_cast<int>(std::floor(hitbox.left / TILE_SIZE));
+    const int lastColumn = static_cast<int>(std::ceil((hitbox.left + hitbox.width) / TILE_SIZE)) - 1;
+    for (int row = firstRow; row <= lastRow; ++row) {
+        for (int column = firstColumn; column <= lastColumn; ++column) {
+            if (tileAt(row, column) != type) continue;
+            // Only the visible center of a mine is dangerous.
+            if (type != 'b' || hitbox.intersects(sf::FloatRect(
+                column * TILE_SIZE + 8.f, row * TILE_SIZE + 8.f, 16.f, 16.f))) return true;
+        }
+    }
+    return false;
+}
+
+inline void RandomMapGenerate(int level)
+{
+    static std::mt19937 random(std::random_device{}());
+    const int exitColumn = std::uniform_int_distribution<int>(1, WIDTH_MAP - 2)(random);
+    for (int row = 0; row < HEIGHT_MAP; ++row) {
+        for (int column = 0; column < WIDTH_MAP; ++column) {
+            const bool border = row == 0 || row == HEIGHT_MAP - 1 || column == 0 || column == WIDTH_MAP - 1;
+            TileMap[row][column] = border ? '0' : ' ';
+        }
+    }
+    TileMap[1][exitColumn] = 'e';
+
+    // Reserve a continuous orthogonal route before placing any mines.
+    std::array<std::array<bool, WIDTH_MAP>, HEIGHT_MAP> safeRoute{};
+    int row = PLAYER_START_ROW;
+    int column = PLAYER_START_COLUMN;
+    safeRoute[row][column] = true;
+    while (row > 1 || column != exitColumn) {
+        if (row > 1 && (column == exitColumn || std::bernoulli_distribution{}(random))) {
+            --row;
+        } else {
+            column += column < exitColumn ? 1 : -1;
+        }
+        safeRoute[row][column] = true;
+    }
+
+    struct Cell { int row; int column; };
+    std::vector<Cell> candidates;
+    // Leave space around the start and exit, as in the original playing field.
+    for (int y = 3; y < PLAYER_START_ROW - 1; ++y) {
+        for (int x = 1; x < WIDTH_MAP - 1; ++x) {
+            if (!safeRoute[y][x]) candidates.push_back({y, x});
+        }
+    }
+    std::shuffle(candidates.begin(), candidates.end(), random);
+    const int mineCount = std::min(50 + 5 * (std::clamp(level, 1, 41) - 1),
+        static_cast<int>(candidates.size()));
+    for (int i = 0; i < mineCount; ++i) {
+        TileMap[candidates[i].row][candidates[i].column] = 'b';
+    }
 }

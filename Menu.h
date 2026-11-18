@@ -1,4 +1,8 @@
+#pragma once
 #include <SFML/Graphics.hpp>
+#include <initializer_list>
+#include <optional>
+#include <vector>
 using namespace sf;
 using namespace std;
 
@@ -9,7 +13,9 @@ protected:
 	float menu_Y;
 	int FontSize, step, selected, MaxCur;
 	Font font;
-	Text* mainMenu;
+	std::vector<Text> mainMenu;
+    std::vector<std::optional<FloatRect>> hitAreas;
+    void Select(int index);
 
 	Color menuColor = Color(255, 255, 255, 255);
 	Color menuChosen = Color(255, 0, 0, 255);
@@ -19,37 +25,19 @@ protected:
 	RenderWindow& win;
 
 public:
-	Menu(RenderWindow& window, float menu_x, float menu_y, String name[], int FontSize = 60, int step = 80);
-	Menu() : menu_X(0), menu_Y(0), FontSize(0), step(0), selected(0), MaxCur(0), font(), mainMenu(nullptr), win(*(new RenderWindow)) {};
-	~Menu() {
-		delete[] mainMenu;
-	}
+    enum class Layout { Vertical, Horizontal };
 
+    Menu(RenderWindow& window, float menu_x, float menu_y,
+        std::initializer_list<String> labels, int fontSize = 60, int step = 80,
+        Layout layout = Layout::Vertical);
 
-
-	void Draw();
+    void Draw();
+    void SetHitArea(std::size_t index, FloatRect bounds);
+    bool HandleMouse(const Event& event, const View& menuView);
 	void SetColorMenu(Color menColor, Color chosenColor);
 	void MoveUp();
 	void MoveDown();
 	void Alingment();
-	int GetSelect() { return selected; }
+	int GetSelect() const { return selected; }
+    int GetCount() const { return MaxCur; }
 };
-class DeathMenu : public Menu
-{
-public:
-	Text* deathmenu;
-	int MaxCur2, step, FontSize;
-	RenderWindow& win;
-	float menu_X, menu_Y;
-public:
-
-	DeathMenu(RenderWindow& window, float menu_x, float menu_y, String name[], int FontSize = 60, int step = 80);
-	~DeathMenu() {
-		delete[] deathmenu;
-	}
-	void SetInitText(Text& text, String str, float xpos, float ypos);
-	void Draw();
-	void MoveUp();
-	void MoveDown();
-};
-
